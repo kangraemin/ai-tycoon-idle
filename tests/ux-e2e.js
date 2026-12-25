@@ -31,6 +31,9 @@ function resetState() {
   if (typeof currentHint !== 'undefined') currentHint = null;
 }
 
+// Wire currency tooltips and navigation the way startGame does
+initUI();
+
 // Disable SFX for tests
 if (typeof SFX !== 'undefined') {
   for (const key of Object.keys(SFX)) {
@@ -84,7 +87,7 @@ assert('Message mentions Compute', compileStep.message.includes('Compute') || co
 
 // TC-05: Tutorial guides "Upgrade tab"
 group('TC-05: 튜토리얼이 "Upgrade 탭 이동"을 유도하는가');
-const upgradeStep = TUTORIAL_STEPS[3];
+const upgradeStep = TUTORIAL_STEPS.find(s => s.id === 'go-upgrade');
 assert('Upgrade step exists', upgradeStep !== undefined);
 assert('Message mentions Upgrade', upgradeStep.message.includes('Upgrade') || upgradeStep.message.includes('upgrade'));
 
@@ -121,7 +124,12 @@ updateHintBanner();
 const hint08 = document.getElementById('hint-banner');
 assert('Hint visible', hint08 && hint08.style.display !== 'none');
 const hintText08 = hint08 ? hint08.textContent.toLowerCase() : '';
-assert('Hint mentions compile/compute', hintText08.includes('compile') || hintText08.includes('compute'));
+// the mission card gives this instruction, so the banner must not repeat it
+renderEditorScreen();
+renderMissionCard();
+const mission08 = document.getElementById('mission-card').textContent.toLowerCase();
+assert('Mission card says compile/compute', mission08.includes('compile') && mission08.includes('compute'), 'Got: ' + mission08);
+assert('Banner does not repeat the mission', !hintText08.includes('compile'), 'Got: ' + hintText08);
 
 // TC-09: Compute sufficient → hint suggests "upgrade"
 group('TC-09: Compute 충분 시 힌트가 "업그레이드 구매"를 안내하는가');
@@ -133,7 +141,12 @@ updateHintBanner();
 const hint09 = document.getElementById('hint-banner');
 assert('Hint visible', hint09 && hint09.style.display !== 'none');
 const hintText09 = hint09 ? hint09.textContent.toLowerCase() : '';
-assert('Hint mentions upgrade', hintText09.includes('upgrade'));
+// the mission card gives this instruction, so the banner must not repeat it
+renderEditorScreen();
+renderMissionCard();
+const mission09 = document.getElementById('mission-card').textContent.toLowerCase();
+assert('Mission card says upgrade', mission09.includes('upgrade'), 'Got: ' + mission09);
+assert('Banner does not repeat the mission', !hintText09.includes('upgrade'), 'Got: ' + hintText09);
 
 // TC-10: Papers>=10 → hint suggests "Research"
 group('TC-10: Papers≥10일 때 힌트가 "Research"를 안내하는가');
@@ -235,7 +248,7 @@ assert('Upgrade has purpose description', hasUpgradeIntro,
 
 // TC-16: Research screen has purpose description
 group('TC-16: Research 화면에 목적 설명 텍스트가 있는가');
-const researchScreen = document.getElementById('screen-research');
+const researchScreen = document.getElementById('sub-research');
 assert('Research screen exists', researchScreen !== null);
 const researchContent = document.getElementById('research-content');
 const researchText = researchContent ? researchContent.textContent.toLowerCase() : '';
@@ -245,7 +258,7 @@ assert('Research has purpose description mentioning papers', hasResearchDesc,
 
 // TC-17: Fusion screen has purpose description
 group('TC-17: Fusion 화면에 목적 설명 텍스트가 있는가');
-const fusionScreen = document.getElementById('screen-fusion');
+const fusionScreen = document.getElementById('sub-fusion');
 assert('Fusion screen exists', fusionScreen !== null);
 const fusionContent = document.getElementById('fusion-content');
 const fusionText = fusionContent ? fusionContent.textContent.toLowerCase() : '';
@@ -387,7 +400,12 @@ assert('Tooltip has auto-close mechanism', hasAutoClose,
 
 // TC-35: Tooltip closes on outside click
 group('TC-35: 툴팁 외부 클릭 시 닫히는가');
+// the outside-click listener is attached after a short delay; attach it now
+const timeout35 = window.setTimeout;
+window.setTimeout = fn => { fn(); return 0; };
 if (computeEl) computeEl.click();
+window.setTimeout = timeout35;
+assert('Tooltip is open before the outside click', document.querySelector('.currency-tooltip') !== null);
 document.body.click(); // click outside
 const tooltipAfterOutside = document.querySelector('.currency-tooltip:not(.hidden), .tooltip:not(.hidden)');
 assert('Tooltip closes on outside click', tooltipAfterOutside === null,
@@ -395,11 +413,20 @@ assert('Tooltip closes on outside click', tooltipAfterOutside === null,
 
 // TC-36: LoC label says "Lines of Code"
 group('TC-36: LoC 라벨이 "Lines of Code"를 포함하는가');
-const locLabel = document.querySelector('.loc-label');
+const locLabel = document.querySelector('.currency.loc .currency-label');
 assert('LoC label element exists', locLabel !== null);
-const locLabelText = locLabel ? locLabel.textContent : '';
-assert('Label contains "Lines of Code"', locLabelText.includes('Lines of Code'),
-  'Got: ' + locLabelText);
+document.querySelector('.currency.loc').click();
+const locTooltip = document.querySelector('.currency-tooltip.loc');
+assert('LoC tooltip spells out "Lines of Code"', locTooltip !== null && locTooltip.textContent.includes('Lines of Code'),
+  'Got: ' + (locTooltip ? locTooltip.textContent : 'no tooltip'));
+
+// Reputation has its own tooltip (it used to show the Tokens one)
+group('TC-36b: Rep 클릭 시 Reputation 설명이 표시되는가');
+document.querySelector('.currency.rep').click();
+const repTooltip = document.querySelector('.currency-tooltip.rep');
+assert('Rep tooltip is about Reputation', repTooltip !== null && repTooltip.textContent.includes('Reputation'));
+assert('Tokens info states the real free challenge count', CURRENCY_INFO.tokens.earn.includes(DAILY_FREE_CHALLENGES + ' free'));
+dismissCurrencyTooltip();
 
 // ========================
 // Journey D: "비활성화됐는데 왜인지 모르겠음" (TC 37-56)
@@ -411,12 +438,12 @@ resetState();
 gameState.loc = 0;
 if (typeof updateCurrencyDisplay === 'function') updateCurrencyDisplay();
 renderEditorScreen();
-const compileBtn37 = document.querySelector('.compile-btn');
+const compileBtn37 = document.querySelector('.compile-btn-mini');
 assert('Compile button exists', compileBtn37 !== null);
 const compileBtnDisabled = compileBtn37 && (compileBtn37.disabled || compileBtn37.classList.contains('btn-disabled'));
 assert('Compile button is disabled when LoC=0', compileBtnDisabled);
-const compileArea37 = compileBtn37 ? compileBtn37.parentElement : null;
-const compileAreaText37 = compileArea37 ? compileArea37.textContent.toLowerCase() : '';
+// The disabled button itself has to say why it is off
+const compileAreaText37 = compileBtn37 ? compileBtn37.textContent.toLowerCase() : '';
 assert('Nearby text explains LoC needed', compileAreaText37.includes('loc') || compileAreaText37.includes('line') || compileAreaText37.includes('code'),
   'Expected text explaining why compile is disabled');
 
@@ -485,21 +512,25 @@ assert('Lock-hint has numeric amount', /\d+/.test(careerLockText43),
 group('TC-45: Challenge 비활성화 시 "tokens needed" 안내가 있는가');
 resetState();
 gameState.tokens = 0;
-if (typeof renderChallengeUI === 'function') renderChallengeUI();
-const challengeBtn45 = document.querySelector('.challenge-btn, [data-action="challenge"]');
-const challengeDisabled45 = challengeBtn45 && (challengeBtn45.disabled || challengeBtn45.classList.contains('btn-disabled'));
+gameState.freeChallengesUsed = DAILY_FREE_CHALLENGES;
+gameState.lastFreeChallengeReset = Date.now();
+renderEditorScreen();
+const challengeArea45 = document.querySelector('.editor-challenge-area');
+const challengeBtn45 = challengeArea45 ? challengeArea45.querySelector('.btn') : null;
 assert('Challenge button exists', challengeBtn45 !== null, 'No challenge button found');
-assert('Challenge is disabled when tokens=0', challengeDisabled45, 'Challenge should be disabled');
-const challengeArea45 = challengeBtn45 ? challengeBtn45.parentElement : null;
-const challengeText45 = challengeArea45 ? challengeArea45.textContent.toLowerCase() : '';
-assert('Shows tokens needed message', challengeText45.includes('token'),
-  'Expected mention of tokens needed');
+const challengeText45 = challengeArea45 ? challengeArea45.textContent : '';
+assert('Shows tokens needed message', challengeText45.includes('1 Token') && challengeText45.includes('Free recharges at midnight'),
+  'Got: ' + challengeText45);
+// Button stays clickable (it can offer an ad); it must not start a challenge for free
+if (challengeBtn45) challengeBtn45.click();
+assert('Challenge does not start without tokens', activeChallenge === null && gameState.tokens === 0);
+assert('Explains why it did not start', document.getElementById('toast-container').textContent.includes('No tokens'));
 
 // TC-46: GPU slot full shows "slot expansion needed"
 group('TC-46: GPU 슬롯이 가득 찼을 때 안내가 있는가');
 resetState();
 gameState.gpuSlots = 1;
-gameState.models = [{ name: 'TestModel', tier: 1, locPerSec: 1 }]; // fill slot
+// the starting chatbot fills the only slot
 renderResearchScreen();
 const researchContent46 = document.getElementById('research-content');
 const researchText46 = researchContent46 ? researchContent46.textContent.toLowerCase() : '';
@@ -538,7 +569,7 @@ assert('Disabled button has cursor:not-allowed', hasNotAllowed48,
 group('TC-49: 비활성화 버튼 클릭 시 에러가 발생하지 않는가');
 let clickError49 = false;
 try {
-  const disabledBtn49 = document.querySelector('.compile-btn.btn-disabled, .compile-btn[disabled], .btn-disabled');
+  const disabledBtn49 = document.querySelector('.compile-btn-mini.btn-disabled, .compile-btn-mini[disabled], .btn-disabled');
   if (disabledBtn49) disabledBtn49.click();
 } catch (e) {
   clickError49 = true;
@@ -596,7 +627,7 @@ group('TC-53: GPU 확장 카드 잠금 시 lock-hint가 있는가');
 resetState();
 gameState.compute = 0;
 renderUpgradeScreen();
-const gpuCard53 = document.querySelector('.upgrade-card[data-upgrade*="gpu"], .upgrade-card[data-upgrade*="slot"]');
+const gpuCard53 = document.querySelector('.upgrade-card[data-category="gpu"]');
 const gpuLocked53 = gpuCard53 && gpuCard53.classList.contains('locked');
 const gpuLockHint53 = gpuCard53 ? gpuCard53.querySelector('.lock-hint') : null;
 assert('GPU expansion card found', gpuCard53 !== null, 'No GPU upgrade card found');
@@ -737,18 +768,14 @@ assert('Not all descriptions are generic', genericCount62 < totalDescs62 || tota
 
 // TC-63: At least some descriptions mention specific functionality
 group('TC-63: 일부 설명이 구체적 기능을 언급하는가');
-let specificDescCount63 = 0;
+let vague63 = [];
 descs62.forEach(el => {
-  const text = el.textContent.toLowerCase();
-  if (text.includes('tool') || text.includes('context') || text.includes('reasoning') ||
-      text.includes('parallel') || text.includes('training') || text.includes('retrieval') ||
-      text.includes('alignment') || text.includes('batch') || text.includes('compression') ||
-      text.includes('ci/cd') || text.includes('routing') || text.includes('coordinate')) {
-    specificDescCount63++;
-  }
+  const text = el.textContent.trim();
+  if (text.includes('Run more AI models')) return; // GPU Expansion card
+  if (!/[+\-]\d|Auto-Compile/.test(text)) vague63.push(text);
 });
-assert('At least one description mentions specific functionality', specificDescCount63 > 0,
-  'No descriptions mention specific AI/ML functionality');
+assert('Every description states its concrete effect', descs62.length > 1 && vague63.length === 0,
+  'Vague: ' + vague63.join(' | '));
 
 // TC-64: Level shown as "Lv. N"
 group('TC-64: 레벨이 "Lv. N" 형식으로 표시되는가');
@@ -802,7 +829,11 @@ group('TC-68: tapEditor 호출 시 tap-active 클래스가 추가되는가');
 const editorBody68 = document.querySelector('.editor-body');
 if (editorBody68) {
   const fakeEvent = { currentTarget: editorBody68, clientX: 100, clientY: 100 };
+  // the class is added on the next animation frame; run it now
+  const raf68 = window.requestAnimationFrame;
+  window.requestAnimationFrame = cb => cb(performance.now());
   tapEditor(fakeEvent);
+  window.requestAnimationFrame = raf68;
   const hasTapActive68 = editorBody68.classList.contains('tap-active');
   assert('tap-active class added on tap', hasTapActive68, 'Expected .tap-active class on editor body after tap');
   editorBody68.classList.remove('tap-active');
@@ -841,7 +872,11 @@ resetState();
 gameState.papers = 100;
 gameState.gpuSlots = 10;
 renderResearchScreen();
+// the reveal is delayed for the animation; run it now
+const timeout71 = window.setTimeout;
+window.setTimeout = fn => { fn(); return 0; };
 doResearchPull();
+window.setTimeout = timeout71;
 const researchReveal71 = document.querySelector('.research-reveal');
 assert('Research reveal element appears after pull', researchReveal71 !== null,
   'Expected .research-reveal element after doResearchPull()');
@@ -849,26 +884,15 @@ assert('Research reveal element appears after pull', researchReveal71 !== null,
 // TC-72: Fusion success has feedback (toast)
 group('TC-72: Fusion 성공 시 피드백(토스트)이 표시되는가');
 resetState();
-gameState.models = [
-  { name: 'TestA', tier: 1, locPerSec: 1 },
-  { name: 'TestB', tier: 1, locPerSec: 1 },
-];
-gameState.gpuSlots = 10;
 const toastContainer72 = document.getElementById('toast-container');
-const toastsBefore72 = toastContainer72 ? toastContainer72.children.length : 0;
-// Fusion requires specific recipe models; try doFusionUI or direct call
-if (typeof FUSION_RECIPES !== 'undefined' && FUSION_RECIPES.length > 0) {
-  const recipe72 = FUSION_RECIPES[0];
-  // Set up models matching recipe
-  if (recipe72.ingredients) {
-    gameState.models = recipe72.ingredients.map(name => ({
-      name, tier: 1, locPerSec: 1
-    }));
-  }
-  doFusion(recipe72);
-}
-const toastsAfter72 = toastContainer72 ? toastContainer72.children.length : 0;
-assert('Toast shown on fusion attempt', toastsAfter72 > toastsBefore72 || typeof FUSION_RECIPES === 'undefined',
+const recipe72 = FUSION_RECIPES[0];
+recipe72.inputs.forEach(id => { getModelState(id).count = 1; });
+gameState.compute = 1000000;
+const toastsBefore72 = toastContainer72.children.length;
+fusionSlotA = recipe72.inputs[0];
+fusionSlotB = recipe72.inputs[1];
+doFusionUI();
+assert('Toast shown on fusion attempt', toastContainer72.children.length > toastsBefore72,
   'Expected toast notification after fusion');
 
 // TC-73: Career advance shows confirmation modal
@@ -974,7 +998,6 @@ if (settingsBtn78) {
 // TC-79: 10+ sec offline triggers modal
 group('TC-79: 10초 이상 오프라인 후 모달이 표시되는가');
 resetState();
-gameState.models = [{ name: 'chatbot', tier: 1, locPerSec: 5 }];
 gameState.lastSaveTime = Date.now() - 20000; // 20 seconds ago
 const modalOverlay79 = document.getElementById('modal-overlay');
 if (modalOverlay79) modalOverlay79.classList.remove('active');
@@ -998,36 +1021,34 @@ assert('Modal message contains time information',
   /\d+s/.test(modalText80),
   'Expected elapsed time in modal, got: "' + modalText80 + '"');
 
-// TC-82: Without auto-compile → no compute mention
-group('TC-82: autoPipeline 없으면 compute 언급이 없는가');
+// TC-82: Without Auto Pipeline, 20% of offline code is still compiled
+group('TC-82: autoPipeline 없어도 오프라인 코드의 20%가 compute가 되는가');
 resetState();
-gameState.models = [{ name: 'chatbot', tier: 1, locPerSec: 5 }];
 gameState.upgrades.infra.autoPipeline = 0;
 gameState.lastSaveTime = Date.now() - 20000;
 if (modalOverlay79) modalOverlay79.classList.remove('active');
+const earnings82 = calculateOfflineEarnings();
 applyOfflineEarnings();
-const modalMessage82 = document.getElementById('modal-message');
-const modalText82 = modalMessage82 ? modalMessage82.textContent.toLowerCase() : '';
-assert('Without autoPipeline, modal mentions LoC (wrote)',
-  modalText82.includes('loc') || modalText82.includes('wrote') || /\d/.test(modalText82),
-  'Expected LoC mention without auto-compile');
-assert('Without autoPipeline, modal does not mention compute',
-  !modalText82.includes('compute'),
-  'Should not mention compute without auto-compile, got: "' + modalText82 + '"');
+const modalText82 = document.getElementById('modal-message').textContent.toLowerCase();
+assert('Without autoPipeline, modal mentions code written', modalText82.includes('code written'),
+  'Got: "' + modalText82 + '"');
+assert('Without autoPipeline, 20% becomes compute',
+  Math.abs(earnings82.compute - earnings82.loc * 0.20) < 0.01 && modalText82.includes('compute'),
+  'compute=' + earnings82.compute + ' loc=' + earnings82.loc);
 
-// TC-83: With auto-compile → shows compute
-group('TC-83: autoPipeline이 있으면 compute가 표시되는가');
+// TC-83: Auto Pipeline raises the converted share
+group('TC-83: autoPipeline이 있으면 compute 비율이 늘어나는가');
 resetState();
-gameState.models = [{ name: 'chatbot', tier: 1, locPerSec: 5 }];
 gameState.upgrades.infra.autoPipeline = 1;
 gameState.lastSaveTime = Date.now() - 20000;
 if (modalOverlay79) modalOverlay79.classList.remove('active');
+const earnings83 = calculateOfflineEarnings();
 applyOfflineEarnings();
-const modalMessage83 = document.getElementById('modal-message');
-const modalText83 = modalMessage83 ? modalMessage83.textContent.toLowerCase() : '';
-assert('With autoPipeline, modal mentions compute',
-  modalText83.includes('compute') || modalText83.includes('compiled') || modalText83.includes('auto'),
-  'Expected compute/compiled mention with auto-compile, got: "' + modalText83 + '"');
+const modalText83 = document.getElementById('modal-message').textContent.toLowerCase();
+assert('With autoPipeline, modal mentions compute', modalText83.includes('compute'),
+  'Got: "' + modalText83 + '"');
+assert('With autoPipeline, 25% becomes compute', Math.abs(earnings83.compute - earnings83.loc * 0.25) < 0.01,
+  'compute=' + earnings83.compute + ' loc=' + earnings83.loc);
 
 // TC-84: Offline modal has "Collect" button
 group('TC-84: 오프라인 모달에 "Collect" 버튼이 있는가');
@@ -1109,7 +1130,11 @@ renderEventBanner();
 const banner90 = document.getElementById('event-banner');
 assert('Buff banner visible', banner90 && banner90.style.display !== 'none');
 assert('Shows multiplier', banner90 && banner90.textContent.includes('5'));
-assert('Shows target', banner90 && banner90.textContent.includes('loc'));
+assert('Shows target', banner90 && banner90.textContent.includes('Code'));
+// a different buff with the same buff count must replace the text
+activeBuffs = [{ id: 'enterprise', target: 'compile', multiplier: 2, endTime: Date.now() + 30000 }];
+renderEventBanner();
+assert('Banner follows the current buff', banner90.textContent.includes('Enterprise') && banner90.textContent.includes('2x'));
 activeBuffs = [];
 
 // ========================
@@ -1138,8 +1163,8 @@ document.getElementById('modal-overlay').classList.remove('active');
 group('TC-93: Achievements에 진행도(N/M)가 표시되는가');
 resetState();
 showSettings();
-const modalText93 = document.getElementById('modal-overlay').textContent;
-const hasProgress = /\d+\/\d+/.test(modalText93);
+[...document.querySelectorAll('#modal-buttons .btn')].find(b => b.textContent === 'Achievements').click();
+const hasProgress = /\d+\/\d+ Unlocked/.test(document.getElementById('career-awards-content').textContent);
 assert('Progress format N/M exists', hasProgress, 'Expected format like "0/22"');
 document.getElementById('modal-overlay').classList.remove('active');
 
@@ -1223,6 +1248,18 @@ const preview100 = document.getElementById('fusion-preview');
 const previewText100 = preview100 ? preview100.textContent.toLowerCase() : '';
 assert('Shows Level Up text', previewText100.includes('level up') || previewText100.includes('level'));
 
+// Model detail: the price on the Level Up button is what gets charged
+group('TC-100b: Level Up 버튼의 가격과 실제 차감액이 같은가');
+resetState();
+getModelState('chatbot').count = 2;
+gameState.compute = 200000;
+showModelDetail('chatbot');
+const levelBtn = [...document.querySelectorAll('#modal-buttons .btn')].find(b => b.textContent.startsWith('Level Up'));
+assert('Button shows the price', levelBtn && levelBtn.textContent.includes(formatNumber(200000)), levelBtn && levelBtn.textContent);
+levelBtn.click();
+assert('Charged the shown price', gameState.compute === 0 && getModelState('chatbot').level === 2, 'compute=' + gameState.compute);
+document.getElementById('modal-overlay').classList.remove('active');
+
 // TC-101: Fusion cost clearly displayed
 group('TC-101: Fusion 비용이 명확히 표시되는가');
 resetState();
@@ -1292,7 +1329,7 @@ assert('Empty slot is clickable', emptySlots[0] && (emptySlots[0].onclick !== nu
 group('TC-108: 빈 슬롯에 "Empty" 라벨이 있는가');
 const emptyLabel = document.querySelector('.empty-slot-label');
 assert('Empty label exists', emptyLabel !== null);
-assert('Empty label says "Empty"', emptyLabel && emptyLabel.textContent.includes('Empty'));
+assert('Empty label says "Open Slot"', emptyLabel && emptyLabel.textContent.includes('Open Slot'));
 
 // TC-109: GPU slot status (used/max) shown
 group('TC-109: GPU 슬롯 현황(사용중/최대)이 표시되는가');
@@ -1304,6 +1341,10 @@ const modelCount = document.getElementById('model-slot-count');
 assert('GPU slot count element exists', gpuCount !== null || modelCount !== null);
 const gpuText = (gpuCount ? gpuCount.textContent : '') + (modelCount ? modelCount.textContent : '');
 assert('Shows N/M format', /\d+\/\d+/.test(gpuText), 'Expected format like "1/1 GPU"');
+gameState.upgrades.teamAgent.multiAgent = 2;
+renderModelsScreen();
+assert('Multi-Agent slots shown as open', document.querySelectorAll('#model-grid .model-slot.empty').length === 3);
+assert('GPU count includes Multi-Agent', modelCount.textContent === '1/4 GPU', 'Got: ' + modelCount.textContent);
 
 // TC-110: Model level/count shown
 group('TC-110: 모델 레벨/개수가 표시되는가');

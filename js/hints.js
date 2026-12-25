@@ -78,7 +78,7 @@ const HINTS = [
     id: 'gpu-expand',
     check: () => {
       const owned = typeof getOwnedModels === 'function' ? getOwnedModels().length : 0;
-      return owned >= gameState.gpuSlots && gameState.compute >= (typeof getGpuSlotCost === 'function' ? getGpuSlotCost() : Infinity);
+      return owned >= getEffectiveGpuSlots() && gameState.compute >= (typeof getGpuSlotCost === 'function' ? getGpuSlotCost() : Infinity);
     },
     text: 'GPU slots full — expand to fit more models!',
     screen: 'models',

@@ -742,9 +742,9 @@ async function startGame() {
 function updateGpuSlotCount() {
   const owned = getOwnedModels();
   const el = document.getElementById('gpu-slot-count');
-  if (el) el.textContent = `${owned.length}/${gameState.gpuSlots} GPU`;
+  if (el) el.textContent = `${owned.length}/${getEffectiveGpuSlots()} GPU`;
   const modelEl = document.getElementById('model-slot-count');
-  if (modelEl) modelEl.textContent = `${owned.length}/${gameState.gpuSlots} GPU`;
+  if (modelEl) modelEl.textContent = `${owned.length}/${getEffectiveGpuSlots()} GPU`;
 }
 
 function updateChallengeCooldownDisplay() {
@@ -867,7 +867,8 @@ function updateCompileBtn() {
   const btn = document.querySelector('.compile-btn-mini');
   if (!btn) return;
   const isPapers = typeof gameState !== 'undefined' && gameState.editorTab === 'train';
-  btn.textContent = isPapers ? 'Compile → Papers' : 'Compile → Compute';
+  // 꺼져 있을 때는 이유(코드 0줄)를 버튼에 적는다
+  btn.textContent = gameState.loc <= 0 ? 'Compile · 0 LoC' : isPapers ? 'Compile → Papers' : 'Compile → Compute';
 }
 
 function switchEditorTab(tab) {
@@ -915,7 +916,7 @@ function renderModelsScreen() {
     grid.appendChild(el);
   });
 
-  for (let i = owned.length; i < gameState.gpuSlots; i++) {
+  for (let i = owned.length; i < getEffectiveGpuSlots(); i++) {
     const el = document.createElement('div');
     el.className = 'model-slot empty';
     el.innerHTML = `
@@ -1028,7 +1029,7 @@ function showModelDetail(modelId) {
       onClick: canLevelUp ? () => {
         doSameFusion(modelId);
         saveGame();
-        showToast(`Level Up! ${def.name} → Lv.${model.level + 1}`, 'success');
+        showToast(`Level Up! ${def.name} → Lv.${model.level}`, 'success');
         renderModelsScreen();
         showModelDetail(modelId);
       } : null
@@ -1096,18 +1097,19 @@ function renderUpgradeScreen() {
   html += `<div class="section-header"><span class="material-symbols-outlined">memory</span><h2>GPU Expansion</h2></div>`;
   const gpuCost = getGpuSlotCost();
   html += `
-    <div class="upgrade-card cat-infra" data-category="gpu">
+    <div class="upgrade-card cat-infra ${gameState.compute >= gpuCost ? '' : 'locked'}" data-category="gpu">
       <div class="upgrade-card-top">
         <div class="upgrade-icon-wrap infra-bg">
           <span class="material-symbols-outlined">developer_board</span>
         </div>
         <div class="upgrade-info">
-          <div class="upgrade-name">GPU Slot (${gameState.gpuSlots} slots)</div>
+          <div class="upgrade-name">GPU Slot (${getEffectiveGpuSlots()} slots)</div>
           <div class="upgrade-desc">Run more AI models simultaneously</div>
         </div>
       </div>
       <div class="upgrade-card-bottom">
         <div class="upgrade-next-info">+1 slot</div>
+        ${gameState.compute < gpuCost ? `<div class="lock-hint"><span class="material-symbols-outlined" style="font-size:14px">lock</span> Need ${formatNumber(gpuCost - gameState.compute)} more compute</div>` : ''}
         <button class="btn ${gameState.compute >= gpuCost ? 'btn-primary' : 'btn-disabled'}"
                 onclick="doBuyGpuSlot(event)" ${gameState.compute >= gpuCost ? '' : 'disabled'}>
           ${formatNumber(gpuCost)}

@@ -87,15 +87,14 @@ Plain HTML, CSS and JavaScript. `index.html` loads 20 scripts in order, and they
 
 There is no `npm test`. Serve the folder as above and open the pages in a browser:
 
-- `/tests/e2e.html`: 24 game-logic cases
-- `/tests/ux-e2e.html`: 110 interface cases
-- `/tests/step-1-state.test.html`: checks on the game state
+- `/tests/e2e.html`: 117 game-logic checks
+- `/tests/ux-e2e.html`: 209 interface checks
+- `/tests/step-1-state.test.html`: 79 checks on the game state
 
-The tests lag behind the game in at least one place: `tests/e2e.js` still expects 12 upgrades, while the game has 13, so that check fails.
+All of them passed on 25 December 2026. The pages use the same save slot as the game on that address and clear it, so export your save first if you play there.
 
 ## Known gaps
 
 - **Mobile:** the app's ID has no listing on Google Play or in Apple's store lookup (checked December 2026). The ad units in `js/ads.js` are still Google's test IDs.
-- **"Hallucination!" event:** its text says Auto-Compile is paused, but the game code never applies that pause.
 - **Saves** stay on the device. There is no account or cloud sync.
 - **Network:** the page loads web fonts, Google Analytics and Microsoft Clarity from outside.

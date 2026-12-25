@@ -22,7 +22,7 @@ function findRecipe(a, b) {
 
 function getFusionCost(recipe) {
   const delegationDiscount = typeof getUpgradeEffect === 'function' ? getUpgradeEffect('teamAgent', 'delegation') : 0;
-  return Math.floor(recipe.cost * (1 - delegationDiscount));
+  return Math.max(1, Math.floor(recipe.cost * (1 - delegationDiscount)));
 }
 
 function canFuse(recipe) {
@@ -72,12 +72,9 @@ function doFusion(recipe) {
 function doSameFusion(modelId) {
   const modelState = getModelState(modelId);
   if (!modelState || modelState.count < 2) return false;
-  const def = getModelDef(modelId);
-  if (!def) return false;
+  if (!getModelDef(modelId)) return false;
 
-  const cost = (def.unlockCost > 0 ? def.unlockCost : 100000) * 2;
-  const delegationDiscount = typeof getUpgradeEffect === 'function' ? getUpgradeEffect('teamAgent', 'delegation') : 0;
-  const finalCost = Math.floor(cost * (1 - delegationDiscount));
+  const finalCost = getModelLevelUpCost(modelState);
 
   if (gameState.compute < finalCost) return false;
 
@@ -178,9 +175,7 @@ function updateFusionPreview() {
     const modelState = getModelState(fusionSlotA);
     const def = getModelDef(fusionSlotA);
     if (modelState && modelState.count >= 2) {
-      const cost = (def.unlockCost > 0 ? def.unlockCost : 100000) * 2;
-      const delegationDiscount = typeof getUpgradeEffect === 'function' ? getUpgradeEffect('teamAgent', 'delegation') : 0;
-      const finalCost = Math.floor(cost * (1 - delegationDiscount));
+      const finalCost = getModelLevelUpCost(modelState);
       const canDo = gameState.compute >= finalCost;
       preview.innerHTML = `
         <div style="color:var(--accent);font-weight:700;margin-bottom:8px">${def.name} Level Up!</div>

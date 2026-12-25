@@ -18,7 +18,20 @@ if [ -z "${CAFFEINATED:-}" ]; then
   fi
 fi
 
+# 어디서 실행해도 레포 루트에서 돈다
+cd "$(dirname "$0")/../../.." || exit 1
 RUN_DIR=".claude/ralph-x-runs/ai-tycoon-weekly"
+# claude -p 총 호출 상한
+CLAUDE_P_MAX=100
+CLAUDE_P_COUNT=0
+claude_capped() {
+  if [ "$CLAUDE_P_COUNT" -ge "$CLAUDE_P_MAX" ]; then
+    echo "claude -p 호출 상한 $CLAUDE_P_MAX 회에 도달해 멈춥니다"
+    exit 0
+  fi
+  CLAUDE_P_COUNT=$((CLAUDE_P_COUNT + 1))
+  claude -p "$@"
+}
 MODEL="sonnet"
 LOG_FILE="$RUN_DIR/log.md"
 CHECKLIST_FILE="$RUN_DIR/checklist.md"
@@ -72,7 +85,7 @@ PROMPT_DIR=$(mktemp -d)
 cat > "$PROMPT_DIR/step1.txt" << 'S1EOF'
 You are in a ralph loop for AI Tycoon game improvement.
 
-Working directory: /Users/ram/programming/vibecoding/game
+Working directory: . (the repository root)
 
 **Step 1 — Analyze (3-way triangulation: GA + Code fresh-eye + Direct playtest)**
 
@@ -101,11 +114,11 @@ GA alone is noisy at this traffic level. You MUST triangulate with code review a
 4. **Signal C — Direct playtest via browse skill** (NOTE: playtest is lens-agnostic — observe everything, map to lenses in step 5 below):
    ```bash
    # Start local server in background
-   python3 -m http.server 8765 --directory /Users/ram/programming/vibecoding/game >/dev/null 2>&1 &
+   python3 -m http.server 8765 --directory . >/dev/null 2>&1 &
    SERVER_PID=$!
    sleep 1
 
-   BROWSE=/Users/ram/programming/vibecoding/gstack/browse/dist/browse
+   BROWSE=../gstack/browse/dist/browse
    $BROWSE goto http://localhost:8765
    $BROWSE text                                    # capture initial state
    $BROWSE screenshot {ITER_DIR}/play-01-start.png
@@ -260,7 +273,7 @@ S1EOF
 cat > "$PROMPT_DIR/step2.txt" << 'S2EOF'
 You are in a ralph loop for AI Tycoon game improvement.
 
-Working directory: /Users/ram/programming/vibecoding/game
+Working directory: . (the repository root)
 
 **Step 2 — Implement ALL candidates in Implementation Queue + per-candidate commit + push**
 
@@ -358,7 +371,7 @@ S2EOF
 cat > "$PROMPT_DIR/step3.txt" << 'S3EOF'
 You are in a ralph loop for AI Tycoon game improvement.
 
-Working directory: /Users/ram/programming/vibecoding/game
+Working directory: . (the repository root)
 
 **Step 3 — Build Check + Deploy**
 
@@ -454,17 +467,17 @@ for i in $(seq $START_ITER $MAX_ITER); do
   }
 
   echo "[$i] Step 1: Analyze" | tee -a "$STATUS_FILE"
-  claude -p --model "$MODEL" --dangerously-skip-permissions \
+  claude_capped --model "$MODEL" --dangerously-skip-permissions \
     "$(render "$PROMPT_DIR/step1.txt")" \
     >> "$STATUS_FILE" 2>&1 || echo "[$i] Step 1 errored (continuing)" | tee -a "$STATUS_FILE"
 
   echo "[$i] Step 2: Implement" | tee -a "$STATUS_FILE"
-  claude -p --model "$MODEL" --dangerously-skip-permissions \
+  claude_capped --model "$MODEL" --dangerously-skip-permissions \
     "$(render "$PROMPT_DIR/step2.txt")" \
     >> "$STATUS_FILE" 2>&1 || echo "[$i] Step 2 errored (continuing)" | tee -a "$STATUS_FILE"
 
   echo "[$i] Step 3: Deploy" | tee -a "$STATUS_FILE"
-  claude -p --model "$MODEL" --dangerously-skip-permissions \
+  claude_capped --model "$MODEL" --dangerously-skip-permissions \
     "$(render "$PROMPT_DIR/step3.txt")" \
     >> "$STATUS_FILE" 2>&1 || echo "[$i] Step 3 errored (continuing)" | tee -a "$STATUS_FILE"
 

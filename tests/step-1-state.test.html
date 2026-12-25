@@ -105,7 +105,7 @@ section('TC-1.3: 자원명 변경');
   assert('compute 필드 존재', 'compute' in state, 'compute missing');
   assert('compute 초기값 === 0', state.compute === 0, `got: ${state.compute}`);
   assert('papers 필드 존재', 'papers' in state, 'papers missing');
-  assert('papers 초기값 === 10', state.papers === 10, `got: ${state.papers}`);
+  assert('papers 초기값 === 20', state.papers === 20, `got: ${state.papers}`);
   assert('totalLoc 필드 존재', 'totalLoc' in state, 'totalLoc missing');
   assert('totalLoc 초기값 === 0', state.totalLoc === 0, `got: ${state.totalLoc}`);
 })();
@@ -232,23 +232,25 @@ section('TC-1.6: 기존 유지 필드');
   assert('lastSaveTime 존재 (숫자)', typeof state.lastSaveTime === 'number', `got: ${typeof state.lastSaveTime}`);
   assert('totalPlayTime 존재', 'totalPlayTime' in state, 'totalPlayTime missing');
   assert('settings 존재', typeof state.settings === 'object', 'settings missing');
-  assert('settings.musicOn 존재', 'musicOn' in state.settings, 'musicOn missing');
-  assert('settings.sfxOn 존재', 'sfxOn' in state.settings, 'sfxOn missing');
+  assert('settings.music 존재', 'music' in state.settings, 'music missing');
+  assert('settings.sfx 존재', 'sfx' in state.settings, 'sfx missing');
   assert('stats 존재', typeof state.stats === 'object', 'stats missing');
   assert('achievements 존재', typeof state.achievements === 'object', 'achievements missing');
   assert('tutorialStep 존재', 'tutorialStep' in state, 'tutorialStep missing');
 })();
 
+// 저장·불러오기·초기화는 비동기라 순서대로 기다린다
+(async () => {
 // ============================================================
 // TC-1.7: saveGame — 새 키로 저장
 // ============================================================
 section('TC-1.7: saveGame');
 
-(() => {
+await (async () => {
   _localStorage.clear();
   gameState = createDefaultState();
   gameState.loc = 999;
-  saveGame();
+  await saveGame();
 
   assert('aiTycoon 키로 저장됨', _localStorage.getItem('aiTycoon') !== null, 'aiTycoon key not found in storage');
   assert('slimeRanchIdle 키 사용 안 함', _localStorage.getItem('slimeRanchIdle') === null, 'old key still used');
@@ -263,7 +265,7 @@ section('TC-1.7: saveGame');
 // ============================================================
 section('TC-1.8: loadGame');
 
-(() => {
+await (async () => {
   _localStorage.clear();
   const testState = createDefaultState();
   testState.compute = 500;
@@ -271,7 +273,7 @@ section('TC-1.8: loadGame');
   _localStorage.setItem('aiTycoon', JSON.stringify(testState));
 
   gameState = createDefaultState();
-  const loaded = loadGame();
+  const loaded = await loadGame();
 
   assert('loadGame 반환값 true', loaded === true, `got: ${loaded}`);
   assert('compute 복원', gameState.compute === 500, `got: ${gameState.compute}`);
@@ -283,10 +285,10 @@ section('TC-1.8: loadGame');
 // ============================================================
 section('TC-1.9: resetGame');
 
-(() => {
+await (async () => {
   _localStorage.clear();
   _localStorage.setItem('aiTycoon', '{"test":true}');
-  resetGame();
+  await resetGame();
 
   assert('aiTycoon 키 삭제됨', _localStorage.getItem('aiTycoon') === null, 'key not removed');
   assert('gameState 초기화됨', gameState.loc === 0 && gameState.compute === 0, 'state not reset');
@@ -296,6 +298,7 @@ section('TC-1.9: resetGame');
 // Summary
 // ============================================================
 showSummary();
+})();
 </script>
 </body>
 </html>

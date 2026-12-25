@@ -47,8 +47,8 @@ assert('10 models', gameState.models.length === 10);
 assert('Model IDs match spec', gameState.models.map(m => m.id).join(',') === 'chatbot,translator,summarizer,imageGen,codeGen,voiceAI,reasoning,multimodal,agi,superAgi');
 assert('Chatbot count=1', gameState.models[0].count === 1);
 assert('Upgrades 4 categories', Object.keys(gameState.upgrades).length === 4);
-assert('12 upgrade keys', Object.values(gameState.upgrades).reduce((a, c) => a + Object.keys(c).length, 0) === 12);
-assert('Papers=10', gameState.papers === 10);
+assert('13 upgrade keys', Object.values(gameState.upgrades).reduce((a, c) => a + Object.keys(c).length, 0) === 13);
+assert('Papers=20', gameState.papers === 20);
 assert('Tokens=5', gameState.tokens === 5);
 assert('SAVE_KEY=aiTycoon', SAVE_KEY === 'aiTycoon');
 
@@ -58,12 +58,12 @@ assert('SAVE_KEY=aiTycoon', SAVE_KEY === 'aiTycoon');
 group('TC-02: Model LPS');
 resetState();
 const chatbot = getModelState('chatbot');
-assert('Chatbot lv1 count1 LPS=1', getModelLps(chatbot) === 1);
+assert('Chatbot lv1 count1 LPS=2', getModelLps(chatbot) === 2);
 chatbot.level = 2;
-assert('Chatbot lv2 count1 LPS=2', getModelLps(chatbot) === 2);
+assert('Chatbot lv2 count1 LPS=4', getModelLps(chatbot) === 4);
 chatbot.level = 1;
 chatbot.count = 4;
-assert('Chatbot lv1 count4 LPS=2', getModelLps(chatbot) === 2, 'sqrt(4)=2');
+assert('Chatbot lv1 count4 LPS=4', getModelLps(chatbot) === 4, 'baseLps 2 * sqrt(4)');
 chatbot.count = 1;
 
 // ========================
@@ -76,7 +76,7 @@ const prevRep = gameState.reputation;
 tapEditor(null);
 assert('LoC increased', gameState.loc > prevLoc);
 assert('Tap power = (1+batchSize)*prestige', gameState.loc === 1, 'batchSize=0, prestige=1');
-assert('Rep +1', gameState.reputation === prevRep + 1);
+assert('Rep +5', gameState.reputation === prevRep + 5);
 assert('totalTaps++', gameState.stats.totalTaps === 1);
 
 // ========================
@@ -86,12 +86,19 @@ group('TC-04: Compile \u2192 Compute');
 resetState();
 gameState.loc = 100;
 compileData();
-assert('Compute=100 (rag=0)', gameState.compute === 100);
-assert('LoC=0 after compile', gameState.loc === 0);
-assert('totalCompiles++', gameState.stats.totalCompiles === 1);
-assert('Rep +10', gameState.reputation === 10);
+assert('First compile 3x Compute', gameState.compute === 300);
 
 resetState();
+gameState.stats.totalCompiles = 1;
+gameState.loc = 100;
+compileData();
+assert('Compute=100 (rag=0)', gameState.compute === 100);
+assert('LoC=0 after compile', gameState.loc === 0);
+assert('totalCompiles++', gameState.stats.totalCompiles === 2);
+assert('Rep +50', gameState.reputation === 50);
+
+resetState();
+gameState.stats.totalCompiles = 1;
 gameState.loc = 100;
 gameState.upgrades.skill.rag = 2;
 compileData();
@@ -104,12 +111,17 @@ group('TC-05: Auto-compile');
 resetState();
 gameState.loc = 1000;
 autoCompileTick(1);
-assert('autoPipeline=0 \u2192 no change', gameState.compute === 0);
+assert('orchestrator=0 \u2192 no change', gameState.compute === 0);
 
-gameState.upgrades.infra.autoPipeline = 1;
+gameState.upgrades.teamAgent.orchestrator = 1;
 autoCompileTimer = 100; // Force trigger
+activeEvent = { id: 'hallucination', def: EVENT_DEFS.hallucination, startTime: Date.now() };
 autoCompileTick(1);
-assert('autoPipeline=1 \u2192 compute > 0', gameState.compute > 0);
+assert('Hallucination pauses auto-compile', gameState.compute === 0 && gameState.loc === 1000);
+activeEvent = null;
+autoCompileTimer = 100;
+autoCompileTick(1);
+assert('orchestrator=1 \u2192 compute > 0', gameState.compute > 0);
 
 // ========================
 // TC-06: Upgrade purchase
@@ -123,7 +135,9 @@ const prevCompute = gameState.compute;
 assert('Buy succeeds', buyUpgrade('agent', 'toolUse'));
 assert('Level=1', gameState.upgrades.agent.toolUse === 1);
 assert('Compute decreased', gameState.compute < prevCompute);
-assert('getEffectiveGpuSlots', getEffectiveGpuSlots() === 1 + gameState.upgrades.teamAgent.multiAgent);
+assert('getEffectiveGpuSlots', getEffectiveGpuSlots() === 2 + gameState.upgrades.teamAgent.multiAgent);
+gameState.upgrades.teamAgent.multiAgent = 2;
+assert('Multi-Agent adds GPU slots', getEffectiveGpuSlots() === 4);
 
 // ========================
 // TC-07: Research
@@ -175,6 +189,8 @@ assert('Capped at 10', gameState.tokens === 10);
 group('TC-09: Challenge Flow');
 resetState();
 gameState.tokens = 0;
+assert('Free challenge available without tokens', canStartChallenge());
+gameState.freeChallengesUsed = DAILY_FREE_CHALLENGES;
 assert('canStartChallenge=false (no tokens)', !canStartChallenge());
 
 gameState.tokens = 1;
@@ -245,10 +261,20 @@ assert('Delegation discount', discountedCost === Math.floor(300 * (1 - 0.20)), '
 group('TC-12: Same Model Fusion');
 resetState();
 getModelState('chatbot').count = 2;
-gameState.compute = 100000;
+gameState.compute = 199999;
+assert('doSameFusion fails below cost', !doSameFusion('chatbot') && getModelState('chatbot').level === 1);
+gameState.compute = 200000;
+assert('Shown level-up cost = 200000', getModelLevelUpCost(getModelState('chatbot')) === 200000);
 assert('doSameFusion succeeds', doSameFusion('chatbot'));
+assert('Charged the shown cost', gameState.compute === 0);
 assert('Count=1', getModelState('chatbot').count === 1);
 assert('Level=2', getModelState('chatbot').level === 2);
+
+gameState.upgrades.skill.fineTuning = 1;
+assert('Fine-tuning discounts level-up', getModelLevelUpCost(getModelState('chatbot')) === 180000);
+gameState.upgrades.teamAgent.delegation = 11;
+assert('Level-up cost never below 1', getModelLevelUpCost(getModelState('chatbot')) === 1);
+assert('Fusion cost never below 1', getFusionCost(findRecipe('chatbot', 'translator')) === 1);
 
 // ========================
 // TC-13: Codex
@@ -307,10 +333,10 @@ assert('Default multiplier=1', getEventMultiplier('loc') === 1);
 // ========================
 group('TC-18: Career Promotion');
 resetState();
-gameState.reputation = 49999;
-assert('Rep<50K \u2192 cannot promote', !canPromote());
-gameState.reputation = 50000;
-assert('Rep=50K \u2192 can promote', canPromote());
+gameState.reputation = 1999;
+assert('Rep<2K \u2192 cannot promote', !canPromote());
+gameState.reputation = 2000;
+assert('Rep=2K \u2192 can promote', canPromote());
 
 // ========================
 // TC-19: Career advance
@@ -330,10 +356,10 @@ assert('Compute=0', gameState.compute === 0);
 assert('Chatbot lv1 count1', getModelState('chatbot').level === 1 && getModelState('chatbot').count === 1);
 assert('Translator count=0', getModelState('translator').count === 0);
 assert('Upgrades reset', gameState.upgrades.agent.toolUse === 0);
-assert('gpuSlots=1', gameState.gpuSlots === 1);
+assert('gpuSlots=2', gameState.gpuSlots === 2);
 assert('Papers kept+bonus', gameState.papers >= prevPapers);
 assert('Reputation kept', gameState.reputation === 100000);
-assert('Multiplier=1.2', gameState.prestigeMultiplier === 1.2);
+assert('Multiplier=2', gameState.prestigeMultiplier === 2);
 
 // ========================
 // TC-20: Career stage names
@@ -354,14 +380,20 @@ gameState.loc = 42;
 gameState.compute = 999;
 gameState.reputation = 12345;
 gameState.careerStage = 2;
-saveGame();
+(async () => {
+await saveGame();
 const savedState = JSON.parse(JSON.stringify(gameState));
 gameState = createDefaultState();
-loadGame();
+await loadGame();
 assert('LoC restored', gameState.loc === 42);
 assert('Compute restored', gameState.compute === 999);
 assert('Reputation restored', gameState.reputation === 12345);
 assert('CareerStage restored', gameState.careerStage === 2);
+gameState.currentChallengeType = 'naming';
+await saveGame();
+gameState = createDefaultState();
+await loadGame();
+assert('Challenge type restored', gameState.currentChallengeType === 'naming');
 assert('SAVE_KEY=aiTycoon', SAVE_KEY === 'aiTycoon');
 // Clean up
 localStorage.removeItem(SAVE_KEY);
@@ -433,8 +465,21 @@ const earnings2 = calculateOfflineEarnings();
 assert('Memory bonus works', earnings2 !== null && earnings2.loc > 0);
 
 // ========================
+// TC-25: Instant events clear themselves
+// ========================
+group('TC-25: Instant Events');
+resetState();
+activeEvent = { id: 'hackerNews', def: EVENT_DEFS.hackerNews, startTime: Date.now() };
+cleanupExpiredBuffs();
+assert('Banner stays at first', activeEvent !== null);
+activeEvent.startTime = Date.now() - 9000;
+cleanupExpiredBuffs();
+assert('Instant event cleared after 8s', activeEvent === null);
+
+// ========================
 // Summary
 // ========================
 summaryEl.className = failed === 0 ? 'pass' : 'fail';
 summaryEl.textContent = 'Results: ' + passed + ' passed, ' + failed + ' failed out of ' + (passed + failed) + ' tests';
 console.log('E2E Tests: ' + passed + ' passed, ' + failed + ' failed');
+})();

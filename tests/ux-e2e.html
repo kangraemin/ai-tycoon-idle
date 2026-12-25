@@ -22,42 +22,42 @@
 
   <!-- Full game DOM (from index.html) -->
   <div id="app" style="display:none">
-    <!-- Top Bar -->
+    <!-- Top Bar: Currency Display -->
     <div class="top-bar">
       <div class="currency-group">
+        <div class="currency loc">
+          <span class="material-symbols-outlined currency-icon fill-1">code</span>
+          <span class="currency-label">LoC</span>
+          <span class="currency-value" id="loc-display">0</span>
+          <span class="loc-rate-inline" id="lps-display">0/s</span>
+        </div>
         <div class="currency compute">
           <span class="material-symbols-outlined currency-icon fill-1">memory</span>
+          <span class="currency-label">Compute</span>
           <span class="currency-value" id="compute-display">0</span>
         </div>
         <div class="currency papers">
           <span class="material-symbols-outlined currency-icon fill-1">article</span>
+          <span class="currency-label">Papers</span>
           <span class="currency-value" id="papers-display">0</span>
         </div>
         <div class="currency tokens">
           <span class="material-symbols-outlined currency-icon fill-1">confirmation_number</span>
+          <span class="currency-label">Tokens</span>
           <span class="currency-value" id="tokens-display">0</span>
         </div>
-      </div>
-      <button class="settings-btn" onclick="showSettings()">
-        <span class="material-symbols-outlined">settings</span>
-      </button>
-    </div>
-
-    <!-- LoC Bar -->
-    <div class="loc-bar">
-      <div class="loc-left">
-        <div class="loc-icon-wrap">
-          <span class="material-symbols-outlined loc-icon">code</span>
-        </div>
-        <div class="loc-info">
-          <div class="loc-label">Lines of Code</div>
-          <div class="loc-amount-row">
-            <span class="loc-amount" id="loc-display">0</span>
-          </div>
-          <div class="loc-rate"><span class="material-symbols-outlined loc-bolt">bolt</span> <span id="lps-display">0/s</span></div>
+        <div class="currency rep">
+          <span class="material-symbols-outlined currency-icon fill-1">star</span>
+          <span class="currency-label">Rep</span>
+          <span class="currency-value" id="rep-display">0</span>
         </div>
       </div>
-      <button class="compile-btn" onclick="compileData()">Compile</button>
+      <div class="top-bar-actions">
+        <button class="compile-btn-mini" onclick="compileData()">Compile</button>
+        <button class="settings-btn" onclick="showSettings()">
+          <span class="material-symbols-outlined">settings</span>
+        </button>
+      </div>
     </div>
 
     <!-- Hint Banner -->
@@ -68,24 +68,62 @@
 
     <!-- Screen Container -->
     <div class="screen-container">
+      <!-- Editor Screen -->
       <div class="screen active" id="screen-editor">
-        <div class="editor-header">
-          <h3 class="editor-title"><span class="material-symbols-outlined">terminal</span> Code Editor</h3>
-          <span class="gpu-slot-badge" id="gpu-slot-count"></span>
+        <div id="flow-meter-wrap">
+          <div id="flow-meter-fill"></div>
+          <span id="flow-meter-label">🔥 0/20</span>
         </div>
         <div id="editor-content"></div>
       </div>
+
+      <!-- Models Screen -->
       <div class="screen" id="screen-models">
         <div class="editor-header">
           <h3 class="editor-title"><span class="material-symbols-outlined">smart_toy</span> AI Models</h3>
           <span class="gpu-slot-badge" id="model-slot-count"></span>
         </div>
-        <div id="model-grid"></div>
+        <div class="models-sub-tabs" id="models-sub-tabs">
+          <button class="sub-tab active" data-subtab="models-grid" onclick="switchModelsSubTab('models-grid')">
+            <span class="material-symbols-outlined">grid_view</span> Models
+          </button>
+          <button class="sub-tab sub-tab-locked" data-subtab="research" data-sub-unlock="papers" onclick="switchModelsSubTab('research')">
+            <span class="material-symbols-outlined">science</span> Research
+          </button>
+          <button class="sub-tab sub-tab-locked" data-subtab="fusion" data-sub-unlock="fusion" onclick="switchModelsSubTab('fusion')">
+            <span class="material-symbols-outlined">merge</span> Fusion
+          </button>
+        </div>
+        <div class="models-sub-content">
+          <div class="sub-panel active" id="sub-models-grid"><div id="model-grid"></div></div>
+          <div class="sub-panel" id="sub-research"><div id="research-content"></div></div>
+          <div class="sub-panel" id="sub-fusion"><div id="fusion-content"></div></div>
+        </div>
       </div>
-      <div class="screen" id="screen-upgrade"><div id="upgrade-content"></div></div>
-      <div class="screen" id="screen-research"><div id="research-content"></div></div>
-      <div class="screen" id="screen-fusion"><div id="fusion-content"></div></div>
-      <div class="screen" id="screen-career"><div id="career-content"></div></div>
+
+      <!-- Upgrade Screen -->
+      <div class="screen" id="screen-upgrade">
+        <div id="upgrade-content"></div>
+      </div>
+
+      <!-- Career Screen -->
+      <div class="screen" id="screen-career">
+        <div class="editor-header">
+          <h3 class="editor-title"><span class="material-symbols-outlined">work</span> Career</h3>
+        </div>
+        <div class="models-sub-tabs" id="career-sub-tabs">
+          <button class="sub-tab active" data-subtab="career-main" onclick="switchCareerSubTab('career-main')">
+            <span class="material-symbols-outlined">work</span> Career
+          </button>
+          <button class="sub-tab" data-subtab="career-awards" onclick="switchCareerSubTab('career-awards')">
+            <span class="material-symbols-outlined">emoji_events</span> Awards
+          </button>
+        </div>
+        <div class="models-sub-content">
+          <div class="sub-panel active" id="sub-career-main"><div id="career-content"></div></div>
+          <div class="sub-panel" id="sub-career-awards"><div id="career-awards-content"></div></div>
+        </div>
+      </div>
     </div>
 
     <!-- Challenge Overlay -->
@@ -103,27 +141,27 @@
     <!-- Bottom Navigation -->
     <nav class="bottom-nav">
       <button class="nav-btn active" data-screen="editor">
-        <div class="nav-icon-wrap"><span class="material-symbols-outlined fill-1">terminal</span></div>
+        <div class="nav-icon-wrap">
+          <span class="material-symbols-outlined fill-1">terminal</span>
+        </div>
         <span class="nav-label">Editor</span>
       </button>
       <button class="nav-btn" data-screen="models">
-        <div class="nav-icon-wrap"><span class="material-symbols-outlined">smart_toy</span></div>
+        <div class="nav-icon-wrap">
+          <span class="material-symbols-outlined">smart_toy</span>
+        </div>
         <span class="nav-label">Models</span>
       </button>
       <button class="nav-btn" data-screen="upgrade">
-        <div class="nav-icon-wrap"><span class="material-symbols-outlined">trending_up</span></div>
+        <div class="nav-icon-wrap">
+          <span class="material-symbols-outlined">trending_up</span>
+        </div>
         <span class="nav-label">Upgrade</span>
       </button>
-      <button class="nav-btn" data-screen="research">
-        <div class="nav-icon-wrap"><span class="material-symbols-outlined">science</span></div>
-        <span class="nav-label">Research</span>
-      </button>
-      <button class="nav-btn" data-screen="fusion">
-        <div class="nav-icon-wrap"><span class="material-symbols-outlined">merge</span></div>
-        <span class="nav-label">Fusion</span>
-      </button>
       <button class="nav-btn" data-screen="career">
-        <div class="nav-icon-wrap"><span class="material-symbols-outlined">work</span></div>
+        <div class="nav-icon-wrap">
+          <span class="material-symbols-outlined">work</span>
+        </div>
         <span class="nav-label">Career</span>
       </button>
     </nav>
@@ -150,6 +188,7 @@
   <!-- Load game scripts in order -->
   <script src="../js/format.js"></script>
   <script src="../js/state.js"></script>
+  <script src="../js/analytics.js"></script>
   <script src="../js/model.js"></script>
   <script src="../js/production.js"></script>
   <script src="../js/upgrade.js"></script>

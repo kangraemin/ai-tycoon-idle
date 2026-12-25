@@ -133,7 +133,7 @@ function updateCurrencyDisplay() {
       compileBtn.disabled = false;
       compileBtn.classList.remove('btn-disabled');
     } else {
-      compileBtn.textContent = 'Compile';
+      compileBtn.textContent = 'Compile · 0 LoC';
       compileBtn.disabled = true;
       compileBtn.classList.add('btn-disabled');
     }
@@ -425,8 +425,9 @@ function showToast(message, type) {
 const CURRENCY_INFO = {
   loc:     { name: 'Lines of Code', earn: 'Earned by typing or idle coding', spend: 'Compiled into Compute' },
   compute: { name: 'Compute', earn: 'Earned by compiling your code', spend: 'Spend on upgrades and GPU expansion' },
-  papers:  { name: 'Papers',  earn: 'Earned from career advances and achievements', spend: 'Spend on Research to discover new AI models' },
-  tokens:  { name: 'Tokens',  earn: 'Recharges 1 every 5 min (max 10) + 3 free challenges/day', spend: 'Spend on coding challenges for rewards' },
+  papers:  { name: 'Papers',  earn: 'Earned from train.js compiles, challenges, daily bonus, achievements and career advances', spend: 'Spend on Research to discover new AI models' },
+  tokens:  { name: 'Tokens',  earn: 'Recharges 1 every 5 min (max 10) + 5 free challenges/day', spend: 'Spend on coding challenges for rewards' },
+  rep:     { name: 'Reputation', earn: 'Earned by coding, compiling, fusing models and challenges', spend: 'Reach the next rank to advance your career (not spent)' },
 };
 
 function showCurrencyTooltip(el, type) {
@@ -552,7 +553,8 @@ function initUI() {
       e.stopPropagation();
       const type = this.classList.contains('loc') ? 'loc'
                  : this.classList.contains('compute') ? 'compute'
-                 : this.classList.contains('papers') ? 'papers' : 'tokens';
+                 : this.classList.contains('papers') ? 'papers'
+                 : this.classList.contains('rep') ? 'rep' : 'tokens';
       showCurrencyTooltip(this, type);
     };
   });

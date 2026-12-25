@@ -112,7 +112,8 @@ async function loadGame() {
                           'prestigeMultiplier', 'lastSaveTime', 'totalPlayTime',
                           'lastTokenRecharge', 'lastEventTime', 'tutorialStep',
                           'freeChallengesUsed', 'lastFreeChallengeReset', 'editorTab',
-                          'saveVersion', 'dailyStreak', 'lastDailyClaimDate']) {
+                          'saveVersion', 'dailyStreak', 'lastDailyClaimDate',
+                          'currentChallengeType']) {
         if (parsed[key] !== undefined) defaults[key] = parsed[key];
       }
 

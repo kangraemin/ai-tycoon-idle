@@ -1844,6 +1844,7 @@ html, body {
 .currency-tooltip.papers .tooltip-title { color: var(--papers); }
 .currency-tooltip.loc .tooltip-title { color: var(--loc); }
 .currency-tooltip.tokens .tooltip-title { color: var(--tokens); }
+.currency-tooltip.rep .tooltip-title { color: var(--reputation); }
 .currency-tooltip .tooltip-body {
   font-size: 11px;
   color: var(--text-secondary);

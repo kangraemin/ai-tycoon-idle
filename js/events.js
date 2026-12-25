@@ -165,10 +165,12 @@ function cleanupExpiredBuffs() {
   const now = Date.now();
   activeBuffs = activeBuffs.filter(b => b.endTime > now);
 
-  // Auto-expire unfixed events after 2 minutes
-  if (activeEvent && activeEvent.def.fixTaps > 0) {
+  // Auto-expire unfixed events after 2 minutes.
+  // Instant events (no fix taps) only need their banner for a few seconds;
+  // leaving them active would block every later event.
+  if (activeEvent) {
     const eventAge = (now - activeEvent.startTime) / 1000;
-    if (eventAge > 120) {
+    if (eventAge > (activeEvent.def.fixTaps > 0 ? 120 : 8)) {
       activeEvent = null;
       lastRenderedEventId = null;
       renderEventBanner();
@@ -208,13 +210,14 @@ function renderEventBanner() {
     const remaining = Math.max(0, Math.ceil((buff.endTime - Date.now()) / 1000));
 
     // Buff timer: update only remaining seconds text
-    if (lastRenderedBuffCount === activeBuffs.length && lastRenderedEventId === null) {
+    if (lastRenderedBuffCount === activeBuffs.length && lastRenderedEventId === null && banner.dataset.buff === buff.id) {
       const timerSpan = banner.querySelector('.buff-timer');
       if (timerSpan) { timerSpan.textContent = `${remaining}s`; return; }
     }
 
     lastRenderedEventId = null;
     lastRenderedBuffCount = activeBuffs.length;
+    banner.dataset.buff = buff.id;
     const def = EVENT_DEFS[buff.id] || { name: 'Buff Active', type: 'positive' };
     banner.style.display = 'flex';
     banner.className = 'event-banner ' + (buff.multiplier >= 1 ? 'positive' : 'negative');

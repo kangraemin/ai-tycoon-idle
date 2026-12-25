@@ -36,6 +36,7 @@ function autoCompileTick(dt) {
   const orchLevel = gameState.upgrades.teamAgent.orchestrator;
   if (orchLevel === 0) return;
   if (typeof isHaltActive === 'function' && isHaltActive()) return;
+  if (typeof isStopAutoProd === 'function' && isStopAutoProd()) return;
   if (gameState.loc < 1) return;
 
   const speedMult = 1 + orchLevel * 0.15;
